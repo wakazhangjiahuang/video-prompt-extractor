@@ -1,0 +1,1 @@
+# Zero third-party Python dependencies required for core scripts, MCP server, and workbench (Python 3 stdlib + ffmpeg/ffprobe).
