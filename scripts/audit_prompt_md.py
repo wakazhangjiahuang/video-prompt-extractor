@@ -5,7 +5,7 @@ import argparse, json, re, sys
 def audit_text(md: str) -> dict:
     checks = []
     # 1. Zero hardcoded absolute timestamps (e.g. 00:14)
-    abs_ts = re.findall(r"\b0\d:[0-5]\d\b", md)
+    abs_ts = re.findall(r"(?<![0-9])0[0-9]:[0-5][0-9](?![0-9])", md)
     checks.append({
         "name": "zero_hardcoded_timestamps",
         "passed": len(abs_ts) == 0,
@@ -20,7 +20,7 @@ def audit_text(md: str) -> dict:
         "detail": f"Missing: {missing_d}" if missing_d else "All 5 domains present"
     })
     # 3. Z-Index protocol present
-    has_z = ("Z-Index" in md or "z_index" in md) and ("L0" in md and "L3" in md)
+    has_z = ("Z-Index" in md or "z_index" in md) and all(f"L{level}" in md for level in range(5))
     checks.append({"name": "z_index_protocol", "passed": has_z, "detail": "OK" if has_z else "Missing L0-L4 Z-Index protocol"})
     # 4. Measured vs Approximated distinction
     has_ma = ("实测" in md) and ("近似" in md)

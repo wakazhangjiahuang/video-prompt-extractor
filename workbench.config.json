@@ -1,0 +1,25 @@
+{
+  "project": "视频提示词提取工作台",
+  "stage": "A",
+  "architecture": {
+    "pdf": "assets/videotopromptmdarchitecturev3a4.pdf",
+    "notes": "docs/architecture.md",
+    "protocol": "core/5_domain_protocol.md",
+    "skill": "skills/video-prompt-extractor/SKILL.md"
+  },
+  "catalog": [
+    {
+      "id": "ai_packaging_demo_42s",
+      "title": "42 秒 AI 科技口播包装",
+      "tags": ["科技口播", "工具测评", "默认 9:16"],
+      "source_note": "本轮附件带有完整的风格规格，原片与取证文件未随附。正文中的测量值沿用原稿。"
+    },
+    {
+      "id": "capsule_list_frosted",
+      "title": "磨砂玻璃胶囊列表",
+      "tags": ["知识口播", "干货清单", "默认 9:16"],
+      "source_note": "本轮附件的模板整理自字体动画提示词。原稿已在来源仓库公开。",
+      "source_url": "https://github.com/wakazhangjiahuang/knowledge-video-style-studio/blob/800c5d98543eb4f4ff7860b935801f238f034330/templates/capsule_list/sources/%E5%AD%97%E4%BD%93%E5%8A%A8%E7%94%BB%E6%8F%90%E7%A4%BA%E8%AF%8D.md"
+    }
+  ]
+}

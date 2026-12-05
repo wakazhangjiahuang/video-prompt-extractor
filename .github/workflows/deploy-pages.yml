@@ -1,0 +1,39 @@
+name: Deploy video prompt workbench
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Validate and prepare static site
+        run: |
+          python3 scripts/build_workbench.py --check
+          node --check workbench/app.js
+          node --check workbench/markdown.js
+          mkdir -p _site/{workbench,docs,assets,core,skills/video-prompt-extractor}
+          cp index.html .nojekyll _site/
+          cp workbench/{index.html,styles.css,app.js,markdown.js,registry.json} _site/workbench/
+          cp docs/{index.html,architecture.md} _site/docs/
+          cp assets/videotopromptmdarchitecturev3a4.pdf _site/assets/
+          cp core/5_domain_protocol.md _site/core/
+          cp skills/video-prompt-extractor/SKILL.md _site/skills/video-prompt-extractor/
+          cp -R templates _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment

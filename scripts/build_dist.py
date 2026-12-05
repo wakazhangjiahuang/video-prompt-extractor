@@ -8,8 +8,6 @@ SKILL_SRC = os.path.join(REPO_ROOT, "skills", "video-prompt-extractor")
 MCP_SCRIPT = os.path.join(REPO_ROOT, "mcp_server", "prompt_kb_mcp.py")
 
 def main():
-    if os.path.exists(DIST):
-        shutil.rmtree(DIST)
     os.makedirs(DIST, exist_ok=True)
 
     # 1. Clean Gemini / WorkBuddy Skill ZIP (zero __pycache__ / .pyc!)
@@ -23,6 +21,10 @@ def main():
                 full = os.path.join(root, fn)
                 zf.write(full, os.path.relpath(full, SKILL_SRC))
 
+        for rel in ("core/5_domain_protocol.md", "scripts/extract_telemetry.py", "scripts/audit_prompt_md.py",
+                    "templates/ai_packaging_demo_42s/prompt.md", "templates/capsule_list_frosted/prompt.md"):
+            zf.write(os.path.join(REPO_ROOT, rel), rel)
+
     # 2. ChatGPT Custom GPT / Projects pack
     gpt_dir = os.path.join(DIST, "gpt_knowledge_pack")
     os.makedirs(os.path.join(gpt_dir, "knowledge"), exist_ok=True)
@@ -34,6 +36,11 @@ def main():
                 "并上传生成的 `contact_sheet.jpg` 和 `telemetry.json`，再按以下 5 域协议生成 `prompt.md`。\n\n" + skill_body)
     shutil.copy2(os.path.join(REPO_ROOT, "core/5_domain_protocol.md"), os.path.join(gpt_dir, "knowledge/5_domain_protocol.md"))
     shutil.copy2(os.path.join(REPO_ROOT, "templates/ai_packaging_demo_42s/prompt.md"), os.path.join(gpt_dir, "knowledge/example_42s_prompt.md"))
+
+    shutil.copy2(os.path.join(REPO_ROOT, "templates/capsule_list_frosted/prompt.md"), os.path.join(gpt_dir, "knowledge/example_capsule_prompt.md"))
+    os.makedirs(os.path.join(gpt_dir, "scripts"), exist_ok=True)
+    for filename in ("extract_telemetry.py", "audit_prompt_md.py"):
+        shutil.copy2(os.path.join(REPO_ROOT, "scripts", filename), os.path.join(gpt_dir, "scripts", filename))
 
     # 3. Local MCP config with exact ABSOLUTE path (fixes relative-path failures!)
     mcp_cfg = {

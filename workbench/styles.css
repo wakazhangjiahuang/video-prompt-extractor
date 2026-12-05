@@ -1,0 +1,69 @@
+:root {
+  --page:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#475569;
+  --line:#d7e0e9; --blue:#1d4ed8; --tint:#eef4ff;
+  color:var(--ink); background:var(--page);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  line-height:1.6;
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; }
+a { color:var(--blue); text-underline-offset:3px; }
+.top { padding:16px max(24px,calc((100% - 1200px)/2)); display:flex; justify-content:space-between; align-items:center; gap:16px; background:var(--ink); color:#e2e8f0; font-size:13px; }
+.brand { color:white; font-size:17px; font-weight:750; text-decoration:none; }
+main,footer { width:min(1200px,calc(100% - 48px)); margin:auto; }
+nav { border-bottom:1px solid var(--line); display:flex; gap:8px; padding:14px 0 0; flex-wrap:wrap; }
+nav button { border:0; border-bottom:3px solid transparent; background:transparent; border-radius:0; }
+nav button[aria-current] { color:var(--blue); border-bottom-color:var(--blue); }
+.page-head { margin:25px 0 17px; }
+h1,h2,h3,p { margin:0; }
+h1 { font-size:clamp(25px,4vw,37px); line-height:1.2; }
+h2 { font-size:18px; line-height:1.45; }
+h3 { font-size:15px; }
+.page-head p { margin-top:7px; color:var(--muted); }
+.layout { display:grid; grid-template-columns:minmax(200px,270px) minmax(0,1fr); gap:16px; align-items:start; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; min-width:0; padding:18px; }
+.heading-row,.tool-row { display:flex; justify-content:space-between; align-items:center; gap:9px 12px; flex-wrap:wrap; }
+.tool-row { justify-content:flex-start; margin:12px 0; }
+button,.button { border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); font:inherit; font-size:13px; font-weight:650; padding:7px 10px; cursor:pointer; text-decoration:none; }
+button[aria-pressed=true] { color:var(--blue); background:var(--tint); border-color:#9ab8f8; }
+.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+.secondary { background:var(--card); }
+label { display:block; font-size:13px; font-weight:650; margin:9px 0 4px; }
+input,textarea { font:inherit; color:var(--ink); width:100%; min-width:0; max-width:100%; }
+input[type=search],input:not([type]),textarea { background:white; border:1px solid var(--line); border-radius:6px; padding:7px 9px; }
+textarea { min-height:410px; resize:vertical; }
+.muted { font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+.mono,code,pre,textarea { font-family:ui-monospace,Consolas,monospace; }
+.template { width:100%; text-align:left; margin-top:8px; overflow-wrap:anywhere; }
+.template small { display:block; color:var(--muted); font-weight:400; }
+#count,#sourceNote,#status { margin:8px 0; }
+.markdown { overflow-wrap:anywhere; }
+.markdown p,.markdown li { white-space:pre-wrap; }
+.markdown p,.markdown blockquote { margin:9px 0; }
+.markdown h3 { margin:16px 0 5px; color:var(--blue); font-size:19px; }
+.markdown h4,.markdown h5,.markdown h6 { margin:17px 0 5px; font-size:15px; }
+.markdown blockquote { padding:5px 10px; border-left:3px solid #adbfda; color:var(--muted); }
+.table-wrap { overflow-x:auto; }
+.markdown table { border-collapse:collapse; font-size:13px; width:100%; }
+.markdown th,.markdown td { text-align:left; border:1px solid var(--line); padding:7px; vertical-align:top; }
+.markdown th { background:var(--tint); }
+.markdown hr { border:0; border-top:1px solid var(--line); }
+code, pre { font-size:13px; background:var(--tint); border-radius:4px; padding:1px 3px; }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:10px; }
+.audit { border-top:1px solid var(--line); margin-top:14px; padding-top:12px; }
+.audit ul { padding-left:20px; margin-bottom:0; font-size:14px; overflow-wrap:anywhere; }
+.good { color:#166534; }
+.bad { color:#9a3412; }
+.reading { max-width:850px; }
+details { margin-top:16px; padding:10px 0; border-top:1px solid var(--line); }
+summary { cursor:pointer; }
+footer { margin:25px auto; font-size:12px; color:var(--muted); }
+footer span { margin-left:10px; }
+:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+@media (max-width:690px) {
+  main,footer { width:calc(100% - 28px); }
+  .top { padding:12px 14px; }
+  .layout { grid-template-columns:minmax(0,1fr); }
+  .card { padding:13px; }
+}

@@ -39,6 +39,8 @@ def call_tool(name: str, args: dict) -> dict:
         if not tid:
             return {"error": "Invalid template_id"}
         audit = audit_text(args["md_content"])
+        if not audit["passed"]:
+            return {"error": "Gate 2 audit failed", "gate_2_audit": audit}
         tdir = os.path.join(TEMPLATES_DIR, tid)
         os.makedirs(tdir, exist_ok=True)
         with open(os.path.join(tdir, "prompt.md"), "w", encoding="utf-8") as f:

@@ -1,75 +1,126 @@
 #!/usr/bin/env python3
-"""Local-First Interactive Web Workbench for v3.0 Video Prompt Extractor (http://127.0.0.1:8788)."""
-import json, os, subprocess, sys
-from http.server import HTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse
+"""Serve the same workbench locally, with repository write operations on loopback."""
+import argparse
+import json
+import mimetypes
+import os
+import re
+import subprocess
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-TEMPLATES_DIR = os.path.join(REPO_ROOT, "templates")
-HTML_FILE = os.path.join(os.path.dirname(__file__), "index.html")
-sys.path.insert(0, os.path.join(REPO_ROOT, "scripts"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
 from audit_prompt_md import audit_text
+from build_workbench import build_registry
+
+WORKBENCH_FILES = {"index.html", "app.js", "styles.css", "markdown.js"}
+ASSETS = {
+    "index.html", "docs/index.html", "docs/architecture.md",
+    "assets/videotopromptmdarchitecturev3a4.pdf", "core/5_domain_protocol.md",
+    "skills/video-prompt-extractor/SKILL.md",
+    *(f"workbench/{name}" for name in WORKBENCH_FILES),
+}
+
 
 class Handler(BaseHTTPRequestHandler):
-    def _send(self, code, data, ctype="application/json; charset=utf-8"):
+    def send_data(self, code, body, content_type):
         self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
-    def do_OPTIONS(self):
-        self._send(204, b"")
+    def send_json(self, code, payload):
+        self.send_data(code, json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
     def do_GET(self):
-        p = urlparse(self.path).path
-        if p in ("/", "/index.html"):
-            with open(HTML_FILE, "rb") as f:
-                return self._send(200, f.read(), "text/html; charset=utf-8")
-        if p == "/api/templates":
-            os.makedirs(TEMPLATES_DIR, exist_ok=True)
-            out = []
-            for tid in sorted(os.listdir(TEMPLATES_DIR)):
-                fp = os.path.join(TEMPLATES_DIR, tid, "prompt.md")
-                if os.path.isfile(fp):
-                    with open(fp, encoding="utf-8") as f:
-                        out.append({"template_id": tid, "content": f.read()})
-            return self._send(200, json.dumps({"templates": out}, ensure_ascii=False).encode())
-        self._send(404, b'{"error":"not found"}')
+        path = unquote(urlsplit(self.path).path).lstrip("/")
+        if path == "api/templates":
+            return self.send_json(200, {"templates": [
+                {"template_id": item["id"], "content": item["content"]} for item in build_registry()["templates"]
+            ]})
+        if path == "workbench/registry.json":
+            return self.send_json(200, {**build_registry(), "local": True})
+        if path in ("", "docs/", "workbench/"):
+            path += "index.html"
+        if path not in ASSETS and not re.fullmatch(r"templates/[\w-]+/prompt\.md", path):
+            return self.send_json(404, {"error": "找不到该资料。"})
+        asset = (ROOT / path).resolve()
+        if not asset.is_relative_to(ROOT) or not asset.is_file():
+            return self.send_json(404, {"error": "找不到该资料。"})
+        content_type = mimetypes.guess_type(asset.name)[0] or "application/octet-stream"
+        if asset.suffix == ".md":
+            content_type = "text/markdown"
+        if content_type.startswith(("text/", "application/javascript")):
+            content_type += "; charset=utf-8"
+        self.send_data(200, asset.read_bytes(), content_type)
+
+    def do_HEAD(self):
+        self.do_GET()
 
     def do_POST(self):
-        ln = int(self.headers.get("Content-Length", "0"))
-        body = json.loads(self.rfile.read(ln).decode("utf-8")) if ln else {}
-        p = urlparse(self.path).path
+        host = self.headers.get("Host", "")
+        port = self.server.server_port
+        origin = self.headers.get("Origin")
+        if host not in {f"127.0.0.1:{port}", f"localhost:{port}"} or (origin and origin != f"http://{host}"):
+            return self.send_json(403, {"error": "此操作仅在本地工作台可用。"})
+        if self.headers.get_content_type() != "application/json":
+            return self.send_json(415, {"error": "请求需要使用 JSON。"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 4_000_000:
+                raise ValueError("请求正文为空或超过 4 MB。")
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError("请求正文需要是 JSON 对象。")
+            self.apply_change(urlsplit(self.path).path, payload)
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+            self.send_json(400, {"error": str(error)})
 
-        if p == "/api/audit":
-            return self._send(200, json.dumps(audit_text(body.get("content", "")), ensure_ascii=False).encode())
+    def apply_change(self, path, data):
+        if path in ("/api/audit", "/api/templates"):
+            content = data.get("content", "")
+            if not isinstance(content, str):
+                raise TypeError("Markdown 正文必须是文本。")
+            audit = audit_text(content)
+            if path == "/api/audit":
+                return self.send_json(200, audit)
+            key = data["template_id"]
+            if not isinstance(key, str) or not re.fullmatch(r"[\w-]{1,80}", key):
+                raise ValueError("模板 ID 需为 1 至 80 位字母、数字、下划线或短横线。")
+            if not audit["passed"]:
+                return self.send_json(422, {"error": "请先通过 Gate 2 再保存到模板库。", "audit": audit})
+            target = ROOT / "templates" / key / "prompt.md"
+            if not target.resolve().is_relative_to((ROOT / "templates").resolve()):
+                raise ValueError("模板路径超出模板库。")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+            return self.send_json(200, {"status": "saved", "template_id": key, "audit": audit})
+        if path == "/api/build-dist":
+            result = subprocess.run([sys.executable, str(ROOT / "scripts/build_dist.py")],
+                                    cwd=ROOT, check=True, capture_output=True, text=True, timeout=30)
+            return self.send_json(200, json.loads(result.stdout))
+        if path == "/api/git-commit":
+            subprocess.run([sys.executable, str(ROOT / "scripts/build_workbench.py")],
+                           cwd=ROOT, check=True, capture_output=True, timeout=20)
+            paths = ["templates", "workbench/registry.json"]
+            subprocess.run(["git", "add", "--", *paths], cwd=ROOT, check=True, timeout=20)
+            result = subprocess.run(["git", "commit", "-m", "chore: update v3.0 prompt templates", "--", *paths],
+                                    cwd=ROOT, capture_output=True, text=True, timeout=30)
+            return self.send_json(200, {"status": "committed", "output": result.stdout}) if not result.returncode else self.send_json(
+                409, {"error": result.stdout.strip() or result.stderr.strip() or "暂无可提交的模板修改。"}
+            )
+        self.send_json(404, {"error": "找不到此操作。"})
 
-        if p == "/api/templates":
-            tid = "".join(c for c in body.get("template_id", "") if c.isalnum() or c in ("-", "_"))
-            if not tid:
-                return self._send(400, b'{"error":"invalid template_id"}')
-            tdir = os.path.join(TEMPLATES_DIR, tid)
-            os.makedirs(tdir, exist_ok=True)
-            with open(os.path.join(tdir, "prompt.md"), "w", encoding="utf-8") as f:
-                f.write(body.get("content", ""))
-            return self._send(200, json.dumps({"status": "saved", "template_id": tid, "audit": audit_text(body.get("content", ""))}, ensure_ascii=False).encode())
-
-        if p == "/api/build-dist":
-            proc = subprocess.run([sys.executable, os.path.join(REPO_ROOT, "scripts/build_dist.py")], capture_output=True, text=True)
-            return self._send(200, (proc.stdout or proc.stderr).encode())
-
-        if p == "/api/git-commit":
-            msg = body.get("message", "chore: update 5-domain prompt templates")
-            subprocess.run(["git", "add", "templates", "core", "skills"], cwd=REPO_ROOT, check=False)
-            c = subprocess.run(["git", "commit", "-m", msg], cwd=REPO_ROOT, capture_output=True, text=True)
-            return self._send(200, json.dumps({"stdout": c.stdout, "stderr": c.stderr}, ensure_ascii=False).encode())
-
-        self._send(404, b'{"error":"not found"}')
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "8788"))
-    print(f"v3.0 Video Prompt Extractor Workbench running at http://127.0.0.1:{port}")
+    arguments = argparse.ArgumentParser(description=__doc__)
+    arguments.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8788")))
+    port = arguments.parse_args().port
+    print(f"Video Prompt Extractor Workbench: http://127.0.0.1:{port}/workbench/")
     HTTPServer(("127.0.0.1", port), Handler).serve_forever()
