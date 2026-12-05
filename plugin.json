@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "video-prompt-extractor",
+  "version": "3.0.1",
+  "description": "从参考视频或关键帧和取证 JSON 提取五域剪辑风格，生成可复用的 prompt.md，验稿后交给剪辑工具。",
+  "repository": "https://github.com/wakazhangjiahuang/video-prompt-extractor",
+  "homepage": "https://wakazhangjiahuang.github.io/video-prompt-extractor/workbench/",
+  "author": {"name": "仨藏咨询"},
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "视频提示词提取",
+        "shortDescription": "参考视频→可复用剪辑提示词",
+        "longDescription": "用参考视频、关键帧和取证资料提炼五域剪辑规则与 Design Tokens。支持验收已有 prompt.md，并将剪辑规格交给下游制作或 GitHub 工作台。",
+        "developerName": "仨藏咨询",
+        "category": "Productivity",
+        "defaultPrompt": "根据我上传的参考视频或关键帧与取证资料，提取可复用的五域剪辑规格，导出完整 prompt.md 和验稿结果。"
+      }
+    }
+  }
+}

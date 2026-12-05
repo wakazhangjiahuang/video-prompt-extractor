@@ -19,6 +19,10 @@
 
 Gate 2 校验显式时间戳、五域标志、层级标志、实测与近似说明和抠像降级标记。Gate 1 的补帧覆盖及 Gate 3 的冷启动重组要结合素材核对。当前取证脚本可生成测量 JSON 和等距拼图，切点附近补帧覆盖另行验收。
 
+## Skill 与 ChatGPT 插件
+
+运行 `python3 scripts/build_dist.py` 生成可独立使用的 Skill 目录与 ChatGPT 私有插件包。Codex 使用 `$video-prompt-extractor`，ChatGPT 用 `@视频提示词提取`，两端共用[启动 Prompt](docs/launch-prompt.md)和五域规范。ChatGPT 私有插件可处理可读取的素材与 Markdown。可运行 Python 和 FFmpeg 的环境可直接执行媒体取证。
+
 ## 维护与校验
 
 - [档案配置](workbench.config.json)维护 ID、体裁标签和来源对应。更新已有规格时沿用 `templates/<id>/prompt.md`。
@@ -33,4 +37,4 @@ python3 scripts/extract_telemetry.py reference.mp4 --out telemetry_out
 python3 scripts/build_dist.py
 ```
 
-本地工作台地址为 `http://127.0.0.1:8788/workbench/`。分发脚本在 `dist/` 生成 Gemini／WorkBuddy Skill ZIP、ChatGPT 配置资料与本机绝对路径 MCP 配置。Codex 等宿主可按其安装方式读取 `skills/video-prompt-extractor/SKILL.md`。本地 MCP 使用 `mcp_server/prompt_kb_mcp.py` 的 stdio 服务。
+本地工作台地址为 `http://127.0.0.1:8788/workbench/`。分发脚本在 `dist/` 生成 Codex Skill 目录、ChatGPT 插件 ZIP、Gemini／WorkBuddy Skill ZIP、Custom GPT 配置资料与本机 MCP 配置。本地 MCP 使用 `mcp_server/prompt_kb_mcp.py` 的 stdio 服务。

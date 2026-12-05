@@ -1,29 +1,54 @@
 #!/usr/bin/env python3
-"""Build clean multi-platform distributions: Gemini/WorkBuddy skill.zip, GPT pack, and absolute-path MCP config."""
+"""Build a self-contained skill, private plugin archive, GPT pack, and local MCP config."""
 import json, os, shutil, zipfile
+from pathlib import Path
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DIST = os.path.join(REPO_ROOT, "dist")
 SKILL_SRC = os.path.join(REPO_ROOT, "skills", "video-prompt-extractor")
 MCP_SCRIPT = os.path.join(REPO_ROOT, "mcp_server", "prompt_kb_mcp.py")
 
+SUPPORT_FILES = (
+    "core/5_domain_protocol.md",
+    "scripts/extract_telemetry.py",
+    "scripts/audit_prompt_md.py",
+    "templates/ai_packaging_demo_42s/prompt.md",
+    "templates/capsule_list_frosted/prompt.md",
+)
+
+
+def build_skill_packages():
+    source = Path(SKILL_SRC)
+    dist = Path(DIST)
+    skill = dist / source.name
+    files = {
+        file.relative_to(source).as_posix(): file
+        for file in sorted(source.rglob("*"))
+        if file.is_file() and "__pycache__" not in file.parts
+        and not file.name.startswith(".") and file.suffix != ".pyc"
+    }
+    files.update({path: Path(REPO_ROOT) / path for path in SUPPORT_FILES})
+    for path, source_file in files.items():
+        target = skill / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_file, target)
+
+    portable = dist / "video-prompt-extractor-plugin.zip"
+    with zipfile.ZipFile(portable, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.write(Path(REPO_ROOT) / "plugin.json", "plugin.json")
+        for path, source_file in files.items():
+            archive.write(source_file, f"skills/{skill.name}/{path}")
+
+    skill_zip = dist / "gemini_workbuddy_skill.zip"
+    with zipfile.ZipFile(skill_zip, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path, source_file in files.items():
+            archive.write(source_file, path)
+    return skill, portable, skill_zip
+
+
 def main():
     os.makedirs(DIST, exist_ok=True)
-
-    # 1. Clean Gemini / WorkBuddy Skill ZIP (zero __pycache__ / .pyc!)
-    skill_zip = os.path.join(DIST, "gemini_workbuddy_skill.zip")
-    with zipfile.ZipFile(skill_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-        for root, dirs, files in os.walk(SKILL_SRC):
-            dirs[:] = [d for d in dirs if d != "__pycache__"]
-            for fn in sorted(files):
-                if fn.endswith(".pyc") or fn == ".DS_Store":
-                    continue
-                full = os.path.join(root, fn)
-                zf.write(full, os.path.relpath(full, SKILL_SRC))
-
-        for rel in ("core/5_domain_protocol.md", "scripts/extract_telemetry.py", "scripts/audit_prompt_md.py",
-                    "templates/ai_packaging_demo_42s/prompt.md", "templates/capsule_list_frosted/prompt.md"):
-            zf.write(os.path.join(REPO_ROOT, rel), rel)
+    codex_skill, portable_plugin, skill_zip = build_skill_packages()
 
     # 2. ChatGPT Custom GPT / Projects pack
     gpt_dir = os.path.join(DIST, "gpt_knowledge_pack")
@@ -32,8 +57,8 @@ def main():
         skill_body = f.read()
     with open(os.path.join(gpt_dir, "gpt_instructions.md"), "w", encoding="utf-8") as f:
         f.write("# ChatGPT Custom GPT / Project Instructions\n\n"
-                "注意：ChatGPT 非原生 60fps 视频流模型，请先要求用户运行 `scripts/extract_telemetry.py <video.mp4>` "
-                "并上传生成的 `contact_sheet.jpg` 和 `telemetry.json`，再按以下 5 域协议生成 `prompt.md`。\n\n" + skill_body)
+                "使用当前会话确实能读取的材料。无法直接读取视频时，可用用户提供的关键帧和取证 JSON。"
+                "审阅已有 prompt.md 时可直接验稿。\n\n" + skill_body.split("---", 2)[-1].lstrip())
     shutil.copy2(os.path.join(REPO_ROOT, "core/5_domain_protocol.md"), os.path.join(gpt_dir, "knowledge/5_domain_protocol.md"))
     shutil.copy2(os.path.join(REPO_ROOT, "templates/ai_packaging_demo_42s/prompt.md"), os.path.join(gpt_dir, "knowledge/example_42s_prompt.md"))
 
@@ -58,7 +83,9 @@ def main():
 
     print(json.dumps({
         "status": "built",
-        "gemini_workbuddy_skill_zip": skill_zip,
+        "codex_skill_dir": str(codex_skill),
+        "chatgpt_plugin_zip": str(portable_plugin),
+        "gemini_workbuddy_skill_zip": str(skill_zip),
         "gpt_knowledge_pack": gpt_dir,
         "mcp_config_local": mcp_path
     }, ensure_ascii=False, indent=2))
